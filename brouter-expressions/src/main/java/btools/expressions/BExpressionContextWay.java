@@ -12,7 +12,7 @@ public final class BExpressionContextWay extends BExpressionContext implements T
   private boolean decodeForbidden = true;
 
   private static String[] buildInVariables =
-    {"costfactor", "turncost", "uphillcostfactor", "downhillcostfactor", "initialcost", "nodeaccessgranted", "initialclassifier", "trafficsourcedensity", "istrafficbackbone", "priorityclassifier", "classifiermask", "maxspeed", "uphillcost", "downhillcost", "uphillcutoff", "downhillcutoff", "uphillmaxslope", "downhillmaxslope", "uphillmaxslopecost", "downhillmaxslopecost"};
+    {"costfactor", "turncost", "uphillcostfactor", "downhillcostfactor", "initialcost", "nodeaccessgranted", "initialclassifier", "trafficsourcedensity", "istrafficbackbone", "priorityclassifier", "classifiermask", "maxspeed", "uphillcost", "downhillcost", "uphillcutoff", "downhillcutoff", "uphillmaxslope", "downhillmaxslope", "uphillmaxslopecost", "downhillmaxslopecost", "climbgrade", "climbrunlimit", "climbrunpenalty", "climbrunhardlimit", "climbrunhardpenalty", "climbrungap"};
 
   protected String[] getBuildInVariableNames() {
     return buildInVariables;
@@ -96,6 +96,36 @@ public final class BExpressionContextWay extends BExpressionContext implements T
 
   public float getDownhillmaxslopecost() {
     return getBuildInVariable(19);
+  }
+
+  /** gradient (%) at or above which a way section counts as part of a climb run, 0 disables climb-run pricing */
+  public float getClimbgrade() {
+    return getBuildInVariable(20);
+  }
+
+  /** climb run length (m) tolerated before the soft climb-run penalty applies */
+  public float getClimbrunlimit() {
+    return getBuildInVariable(21);
+  }
+
+  /** extra cost (equivalent m per m) for run length beyond climbrunlimit */
+  public float getClimbrunpenalty() {
+    return getBuildInVariable(22);
+  }
+
+  /** climb run length (m) beyond which the hard climb-run penalty applies, 0 = no hard limit */
+  public float getClimbrunhardlimit() {
+    return getBuildInVariable(23);
+  }
+
+  /** extra cost (equivalent m per m) for run length beyond climbrunhardlimit */
+  public float getClimbrunhardpenalty() {
+    return getBuildInVariable(24);
+  }
+
+  /** flat distance (m) a climb run tolerates before it is reset */
+  public float getClimbrungap() {
+    return getBuildInVariable(25);
   }
 
   public BExpressionContextWay(BExpressionMetaData meta) {

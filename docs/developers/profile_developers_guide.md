@@ -166,6 +166,7 @@ Some variable names are pre-defined and accessed by the routing engine:
   - `costfactor`
   - `uphillcostfactor`
   - `downhillcostfactor`
+  - `climbgrade`, `climbrunlimit`, `climbrunpenalty`, `climbrunhardlimit`, `climbrunhardpenalty`, `climbrungap` (climb-run penalty, see below)
   - `nodeaccessgranted`
   - `initialclassifier`
   - `priorityclassifier`
@@ -382,6 +383,48 @@ All slopes within 0 .. 1.5% are swallowed by the cutoff.
   The remaining 0.5% accumulates in the buffer by rate 5 m/km. When the buffer
   is full (elevationmaxbuffer), the elevation transforms to elevationcost by
   full rate of 1.0%, i.e. 10 m/km, giving elevationcost 10*60=600 m/km.
+
+
+Climb-run penalty
+-----------------
+
+The elevation buffer converts climbing into cost by its accumulated excess, so
+it cannot tell a short steep hill from a long one with the same excess. The
+climb-run variables price the *length* of a continuous climb at or above a
+gradient threshold. They are per-way variables, so they can depend on the
+surface, and they are evaluated per way section:
+
+- `climbgrade` - gradient in percent at or above which a section counts as part
+  of a climb run. `0` (the default) disables the feature.
+- `climbrunlimit` - run length in metres that is tolerated without extra cost.
+  Only the part of a run beyond this limit is priced.
+- `climbrunpenalty` - extra cost in equivalent metres per metre of run beyond
+  `climbrunlimit`.
+- `climbrunhardlimit` - optional second run length in metres (`0` = none).
+- `climbrunhardpenalty` - extra cost per metre of run beyond `climbrunhardlimit`.
+  A value below `climbrunpenalty` is raised to it.
+- `climbrungap` - flat distance in metres that a run tolerates before it is
+  reset. Flatter stretches shorter than this do not end the run. The default `0`
+  ends the run at the first non-steep section.
+
+A section is steep when its uphill gradient (in travel direction) is at least
+`climbgrade`. Descents never count. The run length grows by the length of steep
+sections and is reset after `climbrungap` metres of non-steep sections. The
+penalty for a steep section is the increase of a convex function of the run
+length, so a whole run is charged exactly once for its length beyond the limits,
+no matter how it is split into sections.
+
+Example: `climbgrade 10`, `climbrunlimit 200`, `climbrunpenalty 1`,
+`climbrunhardlimit 500`, `climbrunhardpenalty 5`. A 150 m climb at 11 % costs
+nothing extra from this rule; a 700 m climb costs 300 m extra for the first 300
+m beyond the limit plus 1000 m for the 200 m beyond 500 m.
+
+Limitations: the run is tracked per section, so a steep section that covers a
+threshold crossing counts as wholly steep, and the grade comes from the
+elevation of the two section ends. Path dominance keeps a path with a longer
+climb run from pruning one with a shorter run, which makes the search slightly
+less aggressive when the feature is used. Profiles that do not set `climbgrade`
+behave exactly as before.
 
 
 Technical constraints

@@ -15,6 +15,8 @@ final class StdPath extends OsmPath {
   private float totalTime;  // travel time (seconds)
   private float totalEnergy; // total route energy (Joule)
   private float elevation_buffer; // just another elevation buffer (for travel time)
+  private float climbRun; // current climb run length (m) at or above the way's climbgrade, see ClimbRun
+  private float climbFlat; // flat distance (m) since the last steep section, only tracked while climbRun > 0
 
   private int uphillcostdiv;
   private int downhillcostdiv;
@@ -30,6 +32,8 @@ final class StdPath extends OsmPath {
     this.totalTime = origin.totalTime;
     this.totalEnergy = origin.totalEnergy;
     this.elevation_buffer = origin.elevation_buffer;
+    this.climbRun = origin.climbRun;
+    this.climbFlat = origin.climbFlat;
   }
 
   @Override
@@ -41,6 +45,8 @@ final class StdPath extends OsmPath {
     uphillcostdiv = 0;
     downhillcostdiv = 0;
     elevation_buffer = 0.f;
+    climbRun = 0.f;
+    climbFlat = 0.f;
   }
 
   @Override
@@ -225,6 +231,29 @@ final class StdPath extends OsmPath {
       message.costfactor = costfactor;
     }
 
+    // *** penalty for long climb runs (only the part of a run beyond climbrunlimit is priced)
+    float climbgrade = rc.expctxWay.getClimbgrade();
+    if (ClimbRun.isSteep(distance, delta_h, climbgrade)) {
+      double climbCost = ClimbRun.sectionPenalty(climbRun, distance,
+        rc.expctxWay.getClimbrunlimit(), rc.expctxWay.getClimbrunpenalty(),
+        rc.expctxWay.getClimbrunhardlimit(), rc.expctxWay.getClimbrunhardpenalty());
+      if (climbCost > 0.) {
+        sectionCost += climbCost;
+        if (message != null) {
+          message.linkelevationcost += climbCost;
+        }
+      }
+      climbRun += (float) distance;
+      climbFlat = 0.f;
+    } else if (climbRun > 0.f) {
+      // a flat (or non-steep) stretch only ends the run after climbrungap metres
+      climbFlat += (float) distance;
+      if (climbFlat >= rc.expctxWay.getClimbrungap()) {
+        climbRun = 0.f;
+        climbFlat = 0.f;
+      }
+    }
+
     sectionCost += dist * costfactor + 0.5f;
 
     return sectionCost;
@@ -258,6 +287,12 @@ final class StdPath extends OsmPath {
   @Override
   public boolean definitlyWorseThan(OsmPath path) {
     StdPath p = (StdPath) path;
+
+    // a path with a climb run may only dominate this one if its run is not longer and it has
+    // been flat for at least as long as this path, otherwise its future climb penalties may be higher
+    if (p.climbRun > 0.f && (p.climbRun > climbRun || p.climbFlat < climbFlat)) {
+      return false;
+    }
 
     int c = p.cost;
     if (p.downhillcostdiv > 0) {
